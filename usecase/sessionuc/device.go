@@ -29,12 +29,16 @@ import (
 const (
 	deviceSecretLen   = 32
 	deviceCallback    = "/callback"
+	// The phones' redirect: the app's own scheme (RFC 8252, 7.1), which the browser sheet (iOS) or tab (Android)
+	// comes back to. Exactly this: the app is the only one that asks for it.
+	deviceAppRedirect = "com.hivepaas.shellwing://server"
 	deviceAuthCodeTTL = 2 * time.Minute // the app is waiting
 )
 
 // How an app signs in (RFC 8252): it opens the browser at the server, whatever sign-in the server has happens there,
-// and the person approves the device. The server answers with a code, which goes to the app's loopback address, and
-// the app exchanges it for tokens with the verifier only it has (RFC 7636).
+// and the person approves the device. The server answers with a code, which goes to the app's loopback address (the
+// desktop) or its own scheme (the phones), and the app exchanges it for tokens with the verifier only it has
+// (RFC 7636). Another app that claimed the scheme could catch a code, but not use it without the verifier.
 //
 // Its tokens reach sync and nothing else: an admin's device cannot manage the server.
 
@@ -49,10 +53,13 @@ func hashSecret(secret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// validDeviceRedirect says whether the address is an app's loopback listener, the only place a code may go. Anything
-// else would let a web page have the browser hand it the code. Literal addresses, as RFC 8252 asks: a name could
-// resolve elsewhere.
+// validDeviceRedirect says whether the address is an app's loopback listener or the phones' redirect, the only places
+// a code may go. Anything else would let a web page have the browser hand it the code. Literal addresses, as RFC 8252
+// asks: a name could resolve elsewhere.
 func validDeviceRedirect(raw string) bool {
+	if raw == deviceAppRedirect {
+		return true
+	}
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Scheme != "http" || parsed.Path != deviceCallback || parsed.User != nil ||
 		parsed.RawQuery != "" || parsed.Fragment != "" {
