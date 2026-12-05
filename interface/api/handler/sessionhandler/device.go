@@ -12,7 +12,7 @@ import (
 // AuthorizeDevice lets an app on the person's device sign in
 // @Summary Lets an app on the person's device sign in
 // @Description The person approves in their browser. The answer is where the browser goes next: the app's loopback
-// @Description address, with a code.
+// @Description address (the desktop) or its own scheme (the phones), with a code.
 // @Tags    Sessions
 // @Produce json
 // @Id      authorizeDevice

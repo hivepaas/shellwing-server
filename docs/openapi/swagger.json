@@ -541,7 +541,7 @@
     },
     "/devices/authorize" : {
       "post" : {
-        "description" : "The person approves in their browser. The answer is where the browser goes next: the app's loopback\naddress, with a code.",
+        "description" : "The person approves in their browser. The answer is where the browser goes next: the app's loopback\naddress (the desktop) or its own scheme (the phones), with a code.",
         "operationId" : "authorizeDevice",
         "requestBody" : {
           "content" : {

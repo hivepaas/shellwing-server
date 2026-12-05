@@ -14,7 +14,8 @@ var (
 	// ErrSyncSpaceFull refuses a write that would take the space past its limit.
 	ErrSyncSpaceFull = NewErr(ErrConflict, "ERR_SYNC_SPACE_FULL")
 
-	// ErrDeviceRedirectInvalid is an address that is no app's loopback listener: a code never goes anywhere else.
+	// ErrDeviceRedirectInvalid is an address that is neither an app's loopback listener nor the phones' redirect: a
+	// code never goes anywhere else.
 	ErrDeviceRedirectInvalid = NewErr(ErrArgumentInvalid, "ERR_DEVICE_REDIRECT_INVALID")
 	// ErrDeviceCodeInvalid is a code that is unknown, used already, too old, or not this app's. An app signs in again.
 	ErrDeviceCodeInvalid = NewErr(ErrArgumentInvalid, "ERR_DEVICE_CODE_INVALID")

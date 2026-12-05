@@ -1,4 +1,4 @@
-import { Laptop, ShieldAlert } from "lucide-react";
+import { Laptop, ShieldAlert, Smartphone } from "lucide-react";
 import { useSearchParams } from "react-router";
 
 import { LogoIcon } from "@assets/icons";
@@ -35,6 +35,8 @@ export function ConnectDeviceRoute() {
     const platform = params.get("platform") ?? "";
 
     const complete = redirectUri !== "" && codeChallenge !== "" && state !== "" && deviceName !== "";
+    // The phones come back to the app's own scheme; the desktop to a port of its own.
+    const DeviceIcon = platform === "ios" || platform === "android" ? Smartphone : Laptop;
 
     return (
         <AuthenticationLayout>
@@ -50,7 +52,7 @@ export function ConnectDeviceRoute() {
                         {complete ? (
                             <CardContent className="flex flex-col items-center gap-4 text-center">
                                 <div className="rounded-full bg-muted p-3 text-foreground">
-                                    <Laptop className="h-6 w-6" />
+                                    <DeviceIcon className="h-6 w-6" />
                                 </div>
                                 <CardTitle className="text-base">Allow this device to sync?</CardTitle>
                                 <CardDescription>

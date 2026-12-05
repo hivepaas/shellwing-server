@@ -8,9 +8,14 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// A code goes nowhere but an app's own loopback listener, or a web page could have the browser hand it over.
+// A code goes nowhere but an app's own loopback listener or the phones' redirect, or a web page could have the browser
+// hand it over.
 func TestValidDeviceRedirect(t *testing.T) {
-	for _, good := range []string{"http://127.0.0.1:53124/callback", "http://[::1]:53124/callback"} {
+	for _, good := range []string{
+		"http://127.0.0.1:53124/callback",
+		"http://[::1]:53124/callback",
+		"com.hivepaas.shellwing://server",
+	} {
 		assert.True(t, validDeviceRedirect(good), good)
 	}
 	for _, bad := range []string{
@@ -30,6 +35,13 @@ func TestValidDeviceRedirect(t *testing.T) {
 		"http://10.0.0.1:53124/callback",
 		"javascript:alert(1)",
 		"http://127.0.0.1:53124//evil.example.com/callback",
+		"com.hivepaas.shellwing://server/",
+		"com.hivepaas.shellwing://server?x=1",
+		"com.hivepaas.shellwing://auth",
+		"com.hivepaas.shellwing://evil.example.com",
+		"com.hivepaas.shellwing.evil://server",
+		"COM.HIVEPAAS.SHELLWING://server",
+		"evil://server",
 	} {
 		assert.False(t, validDeviceRedirect(bad), bad)
 	}
