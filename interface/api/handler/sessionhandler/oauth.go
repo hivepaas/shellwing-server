@@ -1,6 +1,7 @@
 package sessionhandler
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
@@ -99,6 +100,11 @@ func (h *Handler) SSOOAuthCallback(ctx *gin.Context) {
 		return
 	}
 
+	if oauthUser.Name == "" {
+		oauthUser.FirstName, oauthUser.LastName = postedName(ctx.Request)
+		oauthUser.Name = strings.TrimSpace(oauthUser.FirstName + " " + oauthUser.LastName)
+	}
+
 	// Create a new session for OAuth user in our service
 	sessionReq := sessiondto.NewCreateOAuthSessionReq()
 	sessionReq.User = &oauthUser
@@ -154,6 +160,31 @@ func providerAnswerAsQuery(req *http.Request, provider string) error {
 	q.Set("provider", provider)
 	req.URL.RawQuery = q.Encode()
 	return nil
+}
+
+// postedUser is the person Apple posts beside its answer, on their first sign-in with the app only: the name is in no
+// token. It comes from the browser, as the person's own name in a form would: it names, and signs nobody in.
+type postedUser struct {
+	Name struct {
+		FirstName string `json:"firstName"`
+		LastName  string `json:"lastName"`
+	} `json:"name"`
+}
+
+// postedNameMaxLen bounds what is read of a posted user: a name, and an email.
+const postedNameMaxLen = 2000
+
+// postedName is the name a provider posted beside its answer, when it did.
+func postedName(req *http.Request) (firstName, lastName string) {
+	raw := req.PostFormValue("user")
+	if raw == "" || len(raw) > postedNameMaxLen {
+		return "", ""
+	}
+	var user postedUser
+	if json.Unmarshal([]byte(raw), &user) != nil {
+		return "", ""
+	}
+	return strings.TrimSpace(user.Name.FirstName), strings.TrimSpace(user.Name.LastName)
 }
 
 // redirectSSOError sends the browser back to the sign-in page, which says why the sign-in failed. Every step of a

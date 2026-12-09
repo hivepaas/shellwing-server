@@ -7918,9 +7918,9 @@
         "x-enum-varnames" : [ "MFATypeTOTP", "MFATypeEmail" ]
       },
       "base.OAuthKind" : {
-        "enum" : [ "github", "github-app", "gitlab", "gitea", "google", "microsoft-online", "openid-connect" ],
+        "enum" : [ "github", "github-app", "gitlab", "gitea", "google", "microsoft-online", "openid-connect", "apple" ],
         "type" : "string",
-        "x-enum-varnames" : [ "OAuthKindGithub", "OAuthKindGithubApp", "OAuthKindGitlab", "OAuthKindGitea", "OAuthKindGoogle", "OAuthKindMicrosoftOnline", "OAuthKindOpenIDConnect" ]
+        "x-enum-varnames" : [ "OAuthKindGithub", "OAuthKindGithubApp", "OAuthKindGitlab", "OAuthKindGitea", "OAuthKindGoogle", "OAuthKindMicrosoftOnline", "OAuthKindOpenIDConnect", "OAuthKindApple" ]
       },
       "base.OrgMemberStatus" : {
         "enum" : [ "active", "suspended", "removed" ],
@@ -11663,6 +11663,9 @@
           "inheritable" : {
             "type" : "boolean"
           },
+          "keyId" : {
+            "type" : "string"
+          },
           "kind" : {
             "$ref" : "#/components/schemas/base.OAuthKind"
           },
@@ -11682,6 +11685,10 @@
             "nullable" : true,
             "type" : "array"
           },
+          "teamId" : {
+            "description" : "TeamID and KeyID, for Sign in with Apple only: the Apple developer team, and the key whose private half\n(the .p8 file's content) is ClientSecret.",
+            "type" : "string"
+          },
           "tokenURL" : {
             "type" : "string"
           },
@@ -11690,7 +11697,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "authURL", "autoDiscoveryURL", "clientId", "clientSecret", "default", "inheritable", "kind", "name", "organization", "profileURL", "scopes", "tokenURL", "trustEmail" ],
+        "required" : [ "authURL", "autoDiscoveryURL", "clientId", "clientSecret", "default", "inheritable", "keyId", "kind", "name", "organization", "profileURL", "scopes", "teamId", "tokenURL", "trustEmail" ],
         "type" : "object"
       },
       "settings_oauthdto.CreateOAuthResp" : {
@@ -11807,6 +11814,9 @@
           "inherited" : {
             "type" : "boolean"
           },
+          "keyId" : {
+            "type" : "string"
+          },
           "kind" : {
             "type" : "string"
           },
@@ -11833,6 +11843,9 @@
           },
           "status" : {
             "$ref" : "#/components/schemas/base.SettingStatus"
+          },
+          "teamId" : {
+            "type" : "string"
           },
           "tokenURL" : {
             "type" : "string"
@@ -11873,6 +11886,9 @@
           "inheritable" : {
             "type" : "boolean"
           },
+          "keyId" : {
+            "type" : "string"
+          },
           "kind" : {
             "$ref" : "#/components/schemas/base.OAuthKind"
           },
@@ -11892,6 +11908,10 @@
             "nullable" : true,
             "type" : "array"
           },
+          "teamId" : {
+            "description" : "TeamID and KeyID, for Sign in with Apple only: the Apple developer team, and the key whose private half\n(the .p8 file's content) is ClientSecret.",
+            "type" : "string"
+          },
           "tokenURL" : {
             "type" : "string"
           },
@@ -11903,7 +11923,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "authURL", "autoDiscoveryURL", "clientId", "clientSecret", "default", "inheritable", "kind", "name", "organization", "profileURL", "scopes", "tokenURL", "trustEmail", "updateVer" ],
+        "required" : [ "authURL", "autoDiscoveryURL", "clientId", "clientSecret", "default", "inheritable", "keyId", "kind", "name", "organization", "profileURL", "scopes", "teamId", "tokenURL", "trustEmail", "updateVer" ],
         "type" : "object"
       },
       "settings_oauthdto.UpdateOAuthResp" : {
