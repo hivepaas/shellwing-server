@@ -46,7 +46,7 @@ func (h *Handler) SSOOAuthBegin(ctx *gin.Context) {
 	h.keepForSSOCallback(ctx, cookieSSONext, next)
 
 	q := ctx.Request.URL.Query()
-	q.Add("provider", provider)
+	q.Set("provider", provider)
 	ctx.Request.URL.RawQuery = q.Encode()
 	gothic.BeginAuthHandler(ctx.Writer, ctx.Request)
 }
@@ -86,9 +86,10 @@ func (h *Handler) SSOOAuthCallback(ctx *gin.Context) {
 		return
 	}
 
-	q := ctx.Request.URL.Query()
-	q.Add("provider", provider)
-	ctx.Request.URL.RawQuery = q.Encode()
+	if err = providerAnswerAsQuery(ctx.Request, provider); err != nil {
+		h.redirectSSOError(ctx, hperrors.Wrap(hperrors.ErrUnauthorized).WithCause(err), next)
+		return
+	}
 
 	// An unknown provider, a missing or mismatched state, a code the provider
 	// refuses: the sign-in is not completed, whichever it was.
@@ -131,6 +132,29 @@ func (h *Handler) SSOOAuthCallback(ctx *gin.Context) {
 	ctx.Redirect(http.StatusFound, successURL)
 }
 
+// providerAnswerAsQuery puts what gothic reads of a provider's answer in the request's query, with the provider's
+// name. A provider that posts its answer (response_mode=form_post, as Apple does) has it in the form, which gothic
+// reads only when the query is empty - and the query names the provider.
+func providerAnswerAsQuery(req *http.Request, provider string) error {
+	q := req.URL.Query()
+	if req.Method == http.MethodPost {
+		if err := req.ParseForm(); err != nil {
+			return hperrors.Wrap(err)
+		}
+		for name, values := range req.PostForm {
+			if name == "provider" {
+				continue
+			}
+			for _, value := range values {
+				q.Add(name, value)
+			}
+		}
+	}
+	q.Set("provider", provider)
+	req.URL.RawQuery = q.Encode()
+	return nil
+}
+
 // redirectSSOError sends the browser back to the sign-in page, which says why the sign-in failed. Every step of a
 // sign-in with a provider is a page the browser opened, and an error written as JSON would leave the person on it.
 func (h *Handler) redirectSSOError(ctx *gin.Context, err error, next string) {
@@ -160,16 +184,18 @@ const (
 	maxTrustedDeviceIDLen = 200
 )
 
-func (h *Handler) ssoCookiePath() string {
-	return gofn.Must(url.JoinPath(config.Current().HTTPServer.BasePath, "auth/sso"))
+// ssoCookiePath is where the cookies of a sign-in with a provider go: its start and its callback, nowhere else.
+func ssoCookiePath(cfg *config.Config) string {
+	return gofn.Must(url.JoinPath(cfg.HTTPServer.BasePath, "auth/sso"))
 }
 
 // keepForSSOCallback keeps a value of the sign-in's start for the provider's callback, out of the web app's reach.
 // An empty one forgets what a sign-in given up on kept.
 func (h *Handler) keepForSSOCallback(ctx *gin.Context, name, value string) {
-	ctx.SetSameSite(http.SameSiteLaxMode)
-	ctx.SetCookie(name, value, gofn.If(value == "", -1, ssoRoundTripMaxAge), h.ssoCookiePath(), "",
-		!config.Current().IsDevEnv(), true)
+	cfg := config.Current()
+	secure, sameSite := ssoCookieSecurity(cfg)
+	ctx.SetSameSite(sameSite)
+	ctx.SetCookie(name, value, gofn.If(value == "", -1, ssoRoundTripMaxAge), ssoCookiePath(cfg), "", secure, true)
 }
 
 // takeFromSSOBegin is a value keepForSSOCallback kept, which it forgets: it is for this sign-in only.
@@ -178,7 +204,10 @@ func (h *Handler) takeFromSSOBegin(ctx *gin.Context, name string) string {
 	if err != nil {
 		return ""
 	}
-	ctx.SetCookie(name, "", -1, h.ssoCookiePath(), "", !config.Current().IsDevEnv(), true)
+	cfg := config.Current()
+	secure, sameSite := ssoCookieSecurity(cfg)
+	ctx.SetSameSite(sameSite)
+	ctx.SetCookie(name, "", -1, ssoCookiePath(cfg), "", secure, true)
 	return value
 }
 
