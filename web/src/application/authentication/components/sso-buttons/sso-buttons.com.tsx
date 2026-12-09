@@ -1,5 +1,8 @@
-import { GiteaIcon, GithubIcon, GitlabIcon, GoogleIcon } from "@/assets/icons";
+import { type ComponentType } from "react";
+
+import { GiteaIcon, GithubIcon, GitlabIcon, GoogleIcon, MicrosoftIcon } from "@/assets/icons";
 import { DeviceInfo } from "@infrastructure/device";
+import { KeyRound } from "lucide-react";
 import { useSearchParams } from "react-router";
 
 import { getSafeNextPathOf } from "@application/shared/utils";
@@ -42,15 +45,27 @@ export function SsoButtons({ loginOptions, trustDevice = false }: Props) {
                         void signInWith(option);
                     }}
                 >
-                    {option.icon === "github" && <GithubIcon />}
-                    {option.icon === "gitlab" && <GitlabIcon />}
-                    {option.icon === "gitea" && <GiteaIcon />}
-                    {option.icon === "google" && <GoogleIcon />}
+                    <ProviderIcon icon={option.icon} />
                     Continue with {option.name}
                 </Button>
             ))}
         </>
     );
+}
+
+/** The providers with a mark of their own, by the icon the server names. */
+const PROVIDER_ICONS = new Map<string, ComponentType>([
+    ["github", GithubIcon],
+    ["gitlab", GitlabIcon],
+    ["gitea", GiteaIcon],
+    ["google", GoogleIcon],
+    ["microsoft-online", MicrosoftIcon],
+]);
+
+/** A provider's mark, or a key for one without its own (an OpenID Connect provider, say). */
+function ProviderIcon({ icon }: { icon: string }) {
+    const Icon = PROVIDER_ICONS.get(icon) ?? KeyRound;
+    return <Icon />;
 }
 
 interface Props {
