@@ -27,8 +27,8 @@ import (
 )
 
 const (
-	deviceSecretLen   = 32
-	deviceCallback    = "/callback"
+	deviceSecretLen = 32
+	deviceCallback  = "/callback"
 	// The phones' redirect: the app's own scheme (RFC 8252, 7.1), which the browser sheet (iOS) or tab (Android)
 	// comes back to. Exactly this: the app is the only one that asks for it.
 	deviceAppRedirect = "com.hivepaas.shellwing://server"
