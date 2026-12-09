@@ -2,8 +2,11 @@ import { useEffect } from "react";
 
 import { PasswordInput } from "@components/ui/input-password";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@components/ui/select";
+import { Textarea } from "@components/ui/textarea";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Copy } from "lucide-react";
 import { type FieldErrors, useController, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
 import { SETTINGS_FORM_FIELD_CONTROL_MAX_WIDTH_CLASS } from "~/settings/module-shared/constants/settings-form-layout.constants";
 
 import { FormActionBar, InfoBlock, LabelWithInfo } from "@application/shared/components";
@@ -24,6 +27,7 @@ const providerOptions = [
     { value: EOAuthKind.Google, label: "Google" },
     { value: EOAuthKind.MicrosoftOnline, label: "Microsoft Online" },
     { value: EOAuthKind.OpenIDConnect, label: "OpenID Connect" },
+    { value: EOAuthKind.Apple, label: "Apple" },
 ];
 
 export function CreateOrEditOAuthForm({
@@ -35,6 +39,7 @@ export function CreateOrEditOAuthForm({
     disableProvider,
     readOnly = false,
     onClose,
+    callbackURL,
 }: Props) {
     const isReadOnly = readOnly;
 
@@ -57,6 +62,8 @@ export function CreateOrEditOAuthForm({
             autoDiscoveryURL: initialValues?.autoDiscoveryURL ?? "",
             scopes: initialValues?.scopes ?? "",
             trustEmail: initialValues?.trustEmail ?? false,
+            teamId: initialValues?.teamId ?? "",
+            keyId: initialValues?.keyId ?? "",
             default: initialValues?.default ?? false,
         },
         resolver: zodResolver(CreateOrEditOAuthFormSchema),
@@ -80,6 +87,8 @@ export function CreateOrEditOAuthForm({
     const showAutoDiscoveryURL = currentProvider === EOAuthKind.OpenIDConnect;
     const showTrustEmail = currentProvider === EOAuthKind.OpenIDConnect;
     const showCustomURLs = hasCustomURLs(currentProvider);
+    // Sign in with Apple: a Services ID, a team and a key, the key's private half for a secret, and scopes of its own.
+    const isApple = currentProvider === EOAuthKind.Apple;
 
     const {
         field: name,
@@ -122,7 +131,29 @@ export function CreateOrEditOAuthForm({
         fieldState: { invalid: isScopesInvalid },
     } = useController({ name: "scopes", control });
     const { field: trustEmail } = useController({ name: "trustEmail", control });
+    const {
+        field: teamId,
+        fieldState: { invalid: isTeamIdInvalid },
+    } = useController({ name: "teamId", control });
+    const {
+        field: keyId,
+        fieldState: { invalid: isKeyIdInvalid },
+    } = useController({ name: "keyId", control });
     const { field: defaultField } = useController({ name: "default", control });
+
+    function copyCallbackURL() {
+        if (!callbackURL) {
+            return;
+        }
+        void navigator.clipboard
+            .writeText(callbackURL)
+            .then(() => {
+                toast.success("Callback URL copied to clipboard");
+            })
+            .catch(() => {
+                toast.error("Failed to copy the callback URL");
+            });
+    }
 
     function onValid(values: CreateOrEditOAuthFormOutput) {
         if (isReadOnly) {
@@ -200,6 +231,41 @@ export function CreateOrEditOAuthForm({
                         </FieldGroup>
                     </InfoBlock>
 
+                    {callbackURL && (
+                        <InfoBlock
+                            titleWidth={220}
+                            title={<LabelWithInfo label="Callback URL" />}
+                        >
+                            <FieldGroup>
+                                <Field>
+                                    <div className="flex items-center gap-2">
+                                        <Input
+                                            value={callbackURL}
+                                            readOnly
+                                            className="font-mono text-xs"
+                                            aria-label="Callback URL"
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="icon"
+                                            className="shrink-0"
+                                            aria-label="Copy the callback URL"
+                                            onClick={copyCallbackURL}
+                                        >
+                                            <Copy className="h-4 w-4" />
+                                        </Button>
+                                    </div>
+                                    <FieldDescription className="text-xs">
+                                        {isApple
+                                            ? "The return URL of the Services ID, in the Apple Developer account."
+                                            : "The redirect URL to register at the provider, for this sign-in."}
+                                    </FieldDescription>
+                                </Field>
+                            </FieldGroup>
+                        </InfoBlock>
+                    )}
+
                     <InfoBlock
                         titleWidth={220}
                         title={
@@ -224,7 +290,7 @@ export function CreateOrEditOAuthForm({
                         titleWidth={220}
                         title={
                             <LabelWithInfo
-                                label="Client ID"
+                                label={isApple ? "Services ID" : "Client ID"}
                                 isRequired
                             />
                         }
@@ -233,29 +299,101 @@ export function CreateOrEditOAuthForm({
                             <Field>
                                 <Input
                                     {...clientId}
+                                    placeholder={isApple ? "com.example.signin" : undefined}
                                     aria-invalid={isClientIdInvalid}
                                 />
+                                {isApple && (
+                                    <FieldDescription className="text-xs">
+                                        The identifier of the Services ID that has Sign in with Apple, not the App ID.
+                                    </FieldDescription>
+                                )}
                                 <FieldError errors={[errors.clientId]} />
                             </Field>
                         </FieldGroup>
                     </InfoBlock>
 
+                    {isApple && (
+                        <>
+                            <InfoBlock
+                                titleWidth={220}
+                                title={
+                                    <LabelWithInfo
+                                        label="Team ID"
+                                        isRequired
+                                    />
+                                }
+                            >
+                                <FieldGroup>
+                                    <Field>
+                                        <Input
+                                            {...teamId}
+                                            aria-invalid={isTeamIdInvalid}
+                                        />
+                                        <FieldError errors={[errors.teamId]} />
+                                    </Field>
+                                </FieldGroup>
+                            </InfoBlock>
+
+                            <InfoBlock
+                                titleWidth={220}
+                                title={
+                                    <LabelWithInfo
+                                        label="Key ID"
+                                        isRequired
+                                    />
+                                }
+                            >
+                                <FieldGroup>
+                                    <Field>
+                                        <Input
+                                            {...keyId}
+                                            aria-invalid={isKeyIdInvalid}
+                                        />
+                                        <FieldDescription className="text-xs">
+                                            The key with Sign in with Apple, under Certificates, Identifiers &amp;
+                                            Profiles, Keys.
+                                        </FieldDescription>
+                                        <FieldError errors={[errors.keyId]} />
+                                    </Field>
+                                </FieldGroup>
+                            </InfoBlock>
+                        </>
+                    )}
+
                     <InfoBlock
                         titleWidth={220}
                         title={
                             <LabelWithInfo
-                                label="Client Secret"
+                                label={isApple ? "Private key (.p8)" : "Client Secret"}
                                 isRequired
                             />
                         }
                     >
                         <FieldGroup>
                             <Field>
-                                <PasswordInput
-                                    value={clientSecret.value}
-                                    onChange={clientSecret.onChange}
-                                    aria-invalid={isClientSecretInvalid}
-                                />
+                                {isApple ? (
+                                    <>
+                                        <Textarea
+                                            value={clientSecret.value}
+                                            onChange={clientSecret.onChange}
+                                            placeholder={"-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"}
+                                            className="font-mono text-xs"
+                                            spellCheck={false}
+                                            autoComplete="off"
+                                            aria-invalid={isClientSecretInvalid}
+                                        />
+                                        <FieldDescription className="text-xs">
+                                            The whole content of the key&apos;s .p8 file. The portal signs the client
+                                            secret Apple asks for with it at each sign-in.
+                                        </FieldDescription>
+                                    </>
+                                ) : (
+                                    <PasswordInput
+                                        value={clientSecret.value}
+                                        onChange={clientSecret.onChange}
+                                        aria-invalid={isClientSecretInvalid}
+                                    />
+                                )}
                                 <FieldError errors={[errors.clientSecret]} />
                             </Field>
                         </FieldGroup>
@@ -331,21 +469,23 @@ export function CreateOrEditOAuthForm({
                         </InfoBlock>
                     )}
 
-                    <InfoBlock
-                        titleWidth={220}
-                        title={<LabelWithInfo label="Scopes" />}
-                    >
-                        <FieldGroup>
-                            <Field>
-                                <Input
-                                    {...scopes}
-                                    placeholder="email, profile, ..."
-                                    aria-invalid={isScopesInvalid}
-                                />
-                                <FieldError errors={[errors.scopes]} />
-                            </Field>
-                        </FieldGroup>
-                    </InfoBlock>
+                    {!isApple && (
+                        <InfoBlock
+                            titleWidth={220}
+                            title={<LabelWithInfo label="Scopes" />}
+                        >
+                            <FieldGroup>
+                                <Field>
+                                    <Input
+                                        {...scopes}
+                                        placeholder="email, profile, ..."
+                                        aria-invalid={isScopesInvalid}
+                                    />
+                                    <FieldError errors={[errors.scopes]} />
+                                </Field>
+                            </FieldGroup>
+                        </InfoBlock>
+                    )}
 
                     {showTrustEmail && (
                         <InfoBlock
@@ -430,4 +570,6 @@ interface Props {
     disableProvider: boolean;
     readOnly?: boolean;
     onClose?: () => void;
+    /** Where the provider sends the browser back to: the setting's own, once it exists. */
+    callbackURL?: string;
 }

@@ -53,6 +53,30 @@ A license key lifts the limit. *Administration › License* in the web app shows
 for, and the seats taken, and installs or removes a key; so do `GET`, `PUT` and `DELETE /api/system/license`. A key is verified offline: a server never needs the portal to
 run. After a key expires its limit holds for its grace, then the free limit is back.
 
+## Sign in with Apple
+
+It needs an Apple Developer account, and the server reached over HTTPS: Apple answers with a cross-site form post,
+which only a Secure cookie comes back with. In the account (Certificates, Identifiers & Profiles):
+
+1. **App ID** with Sign in with Apple, as a primary App ID.
+2. **Services ID**, for example `com.example.shellwing.signin`: its identifier is the server's Services ID. Turn on
+   Sign in with Apple and configure it with the App ID, the server's domain, and the return URL the server shows once
+   the setting exists (step 5).
+3. **Key** with Sign in with Apple, configured with the App ID. Download its `.p8` file: Apple gives it once. Note
+   the key ID, and the team ID (top right).
+4. **Email.** A person may hide their email: the server then has an address at `privaterelay.appleid.com`, and
+   Apple forwards only the email of a domain registered for it. Under Services, Sign in with Apple for Email
+   Communication: the domain and the address the server sends from, with SPF passing.
+
+In the web app, OAuth → Create, provider **Apple**:
+
+5. The Services ID, team ID, key ID, and the whole content of the `.p8` file as the private key. Save: the setting
+   opens again with its callback URL, `https://<the server>/api/auth/sso/callback/<id>`. Copy it into the Services
+   ID's return URLs (step 2).
+
+The server signs a new client secret with the key at each sign-in, so nothing expires every six months. A person's
+name comes from Apple on their first sign-in only; after that, the email alone.
+
 ## SSH certificates
 
 The server can sign short-lived SSH certificates, so that nobody shares a private key and removing a person means they
