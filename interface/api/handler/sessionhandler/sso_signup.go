@@ -69,6 +69,8 @@ func (h *Handler) CompleteSSOSignup(ctx *gin.Context) {
 		return
 	}
 
+	// The token is spent: the account is made.
+	h.forgetHandOver(ctx, cookieSSOSignupToken)
 	h.writeSessionDataToCookies(ctx, resp.Data.Session, true)
 	ctx.JSON(http.StatusOK, resp)
 }
