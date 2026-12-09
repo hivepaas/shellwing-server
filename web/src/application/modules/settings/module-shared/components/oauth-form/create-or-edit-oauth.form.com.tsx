@@ -383,7 +383,7 @@ export function CreateOrEditOAuthForm({
                                             aria-invalid={isClientSecretInvalid}
                                         />
                                         <FieldDescription className="text-xs">
-                                            The whole content of the key&apos;s .p8 file. The portal signs the client
+                                            The whole content of the key&apos;s .p8 file. The server signs the client
                                             secret Apple asks for with it at each sign-in.
                                         </FieldDescription>
                                     </>

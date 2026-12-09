@@ -1,5 +1,5 @@
-// Package appleid is what Sign in with Apple asks of the portal beyond OAuth: the client secret, a JWT the
-// portal signs with the private key Apple gave for it, and the shape of Apple's IDs.
+// Package appleid is what Sign in with Apple asks of the server beyond OAuth: the client secret, a JWT the
+// server signs with the private key Apple gave for it, and the shape of Apple's IDs.
 package appleid
 
 import (
