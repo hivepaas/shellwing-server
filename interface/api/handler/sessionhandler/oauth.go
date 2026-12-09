@@ -119,19 +119,20 @@ func (h *Handler) SSOOAuthCallback(ctx *gin.Context) {
 
 	// A user with an authenticator app owes the passcode: the web app's sign-in asks for it with this token.
 	if sessionResp.MFAToken != "" {
-		h.handOverToWeb(ctx, cookieSSOMFAToken, sessionResp.MFAToken, ssoMFATokenMaxAge)
+		h.handOverOnly(ctx, cookieSSOMFAToken, sessionResp.MFAToken, ssoMFATokenMaxAge)
 		ctx.Redirect(http.StatusFound, successURL)
 		return
 	}
 	// Somebody with no account: the web app's sign-up page asks them to confirm the one offered.
 	if sessionResp.SignupToken != "" {
-		h.handOverToWeb(ctx, cookieSSOSignupToken, sessionResp.SignupToken, ssoSignupTokenMaxAge)
+		h.handOverOnly(ctx, cookieSSOSignupToken, sessionResp.SignupToken, ssoSignupTokenMaxAge)
 		ctx.Redirect(http.StatusFound, successURL)
 		return
 	}
 
 	// Write session data to request cookies as we will redirect to a front-end path
 	// and passing long tokens in the URL is risky.
+	h.handOverOnly(ctx, "", "", 0)
 	h.writeSessionDataToCookies(ctx, &sessionResp.BaseCreateSessionResp, false)
 
 	// Redirect client to front-end page
@@ -248,6 +249,30 @@ func (h *Handler) handOverToWeb(ctx *gin.Context, name, token string, maxAge int
 	baseURL := strings.SplitN(config.Current().BaseURL(), ".", 2) //nolint:mnd
 	ctx.SetCookie(name, token, maxAge, "", baseURL[len(baseURL)-1], !config.Current().IsDevEnv(),
 		cookieAccessHTTPOnly)
+}
+
+// ssoHandOvers are the tokens a sign-in with a provider may end with instead of a session.
+var ssoHandOvers = []string{cookieSSOMFAToken, cookieSSOSignupToken}
+
+// handOverOnly hands the web app the one token a sign-in ended with - none, for a session - and forgets the others.
+// The web app cannot forget them itself: they are set for the parent domain, and a cookie removed from script is
+// removed for the page's own host only. One left from an earlier sign-in sends the web app the wrong way: a sign-up
+// token of a sign-in with Google, still there when the same person signs in with GitHub minutes later, takes them to
+// a sign-up page whose account cannot be made, as its email has one now.
+func (h *Handler) handOverOnly(ctx *gin.Context, name, token string, maxAge int) {
+	for _, other := range ssoHandOvers {
+		if other != name {
+			h.forgetHandOver(ctx, other)
+		}
+	}
+	if name != "" {
+		h.handOverToWeb(ctx, name, token, maxAge)
+	}
+}
+
+// forgetHandOver removes a token handOverToWeb handed over, where it was set.
+func (h *Handler) forgetHandOver(ctx *gin.Context, name string) {
+	h.handOverToWeb(ctx, name, "", -1)
 }
 
 // ssoNext is the page to open once signed in, when it is a path on the web app: anything else is dropped.
