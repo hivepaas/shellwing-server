@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/gorilla/sessions"
@@ -41,7 +42,9 @@ type ssoStore struct {
 
 // ssoStoreFor is what the store is made from: a change to any of it makes it again.
 type ssoStoreFor struct {
-	secret, env, path string
+	secret, path string
+	secure       bool
+	sameSite     http.SameSite
 }
 
 func (s *ssoStore) current() (*sessions.CookieStore, error) {
@@ -50,7 +53,8 @@ func (s *ssoStore) current() (*sessions.CookieStore, error) {
 	if secret == "" {
 		return nil, errSSOStoreNoSecret
 	}
-	wanted := ssoStoreFor{secret: secret, env: cfg.Env, path: ssoCookiePath()}
+	wanted := ssoStoreFor{secret: secret, path: ssoCookiePath(cfg)}
+	wanted.secure, wanted.sameSite = ssoCookieSecurity(cfg)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.store != nil && s.made == wanted {
@@ -68,7 +72,7 @@ func (s *ssoStore) current() (*sessions.CookieStore, error) {
 	store.MaxAge(ssoRoundTripMaxAge)
 	store.Options.Path = wanted.path
 	store.Options.HttpOnly = true
-	store.Options.Secure, store.Options.SameSite = ssoCookieSecurity()
+	store.Options.Secure, store.Options.SameSite = wanted.secure, wanted.sameSite
 	s.store, s.made = store, wanted
 	return store, nil
 }
@@ -104,11 +108,11 @@ func (s *ssoStore) Save(r *http.Request, w http.ResponseWriter, session *session
 
 // ssoCookieSecurity is how the cookies of a sign-in with a provider are sent. A provider that answers with a form
 // post (Apple) sends the browser back with a cross-site POST, which a SameSite=Lax cookie does not come with: they are
-// SameSite=None, which a browser takes only with Secure. Development is served over plain HTTP, where a Secure cookie
-// is not kept: Lax, and a form post provider cannot be signed in with there.
-func ssoCookieSecurity() (secure bool, sameSite http.SameSite) {
-	if config.Current().IsDevEnv() {
-		return false, http.SameSiteLaxMode
+// SameSite=None, which a browser takes only with Secure, so only where the app is served over HTTPS. Over plain HTTP
+// (the local platform) they stay Lax, and a provider that posts its answer cannot be signed in with.
+func ssoCookieSecurity(cfg *config.Config) (secure bool, sameSite http.SameSite) {
+	if strings.HasPrefix(cfg.BaseURL(), "https://") {
+		return true, http.SameSiteNoneMode
 	}
-	return true, http.SameSiteNoneMode
+	return false, http.SameSiteLaxMode
 }

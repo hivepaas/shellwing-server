@@ -20,11 +20,11 @@ import (
 // testSSOProvider is the faux provider's name, which it keeps whatever it is set to.
 const testSSOProvider = "faux"
 
-func useSSOConfig(t *testing.T, env, secret string) {
+func useSSOConfig(t *testing.T, platform, secret string) {
 	t.Helper()
 	previous := config.Current()
 	t.Cleanup(func() { config.SetCurrent(previous) })
-	cfg := &config.Config{Env: env, Secret: secret}
+	cfg := &config.Config{Env: config.EnvProd, Platform: platform, Secret: secret, AppDomain: "app.example.com"}
 	cfg.HTTPServer.BasePath = "/api"
 	config.SetCurrent(cfg)
 }
@@ -47,7 +47,7 @@ func beginSSO(t *testing.T) (*http.Cookie, string) {
 }
 
 func TestSSOStore_CookieIsTheSSOEndpointsOnly(t *testing.T) {
-	useSSOConfig(t, config.EnvProd, strings.Repeat("a", 64))
+	useSSOConfig(t, config.PlatformRemote, strings.Repeat("a", 64))
 
 	cookie, _ := beginSSO(t)
 	assert.Equal(t, gothic.SessionName, cookie.Name)
@@ -58,8 +58,8 @@ func TestSSOStore_CookieIsTheSSOEndpointsOnly(t *testing.T) {
 	assert.Equal(t, ssoRoundTripMaxAge, cookie.MaxAge)
 }
 
-func TestSSOStore_DevelopmentIsLaxOverHTTP(t *testing.T) {
-	useSSOConfig(t, config.EnvDev, strings.Repeat("a", 64))
+func TestSSOStore_PlainHTTPIsLax(t *testing.T) {
+	useSSOConfig(t, config.PlatformLocal, strings.Repeat("a", 64))
 
 	cookie, _ := beginSSO(t)
 	assert.False(t, cookie.Secure)
@@ -67,7 +67,7 @@ func TestSSOStore_DevelopmentIsLaxOverHTTP(t *testing.T) {
 }
 
 func TestSSOStore_RefusesACookieItDidNotWrite(t *testing.T) {
-	useSSOConfig(t, config.EnvProd, strings.Repeat("a", 64))
+	useSSOConfig(t, config.PlatformRemote, strings.Repeat("a", 64))
 
 	// What gothic's own store took: a cookie signed with the empty key SESSION_SECRET left it.
 	forged, err := securecookie.EncodeMulti(gothic.SessionName,
@@ -82,10 +82,10 @@ func TestSSOStore_RefusesACookieItDidNotWrite(t *testing.T) {
 }
 
 func TestSSOStore_ASecretRotatedRefusesTheSignInsStartedBefore(t *testing.T) {
-	useSSOConfig(t, config.EnvProd, strings.Repeat("a", 64))
+	useSSOConfig(t, config.PlatformRemote, strings.Repeat("a", 64))
 	cookie, state := beginSSO(t)
 
-	useSSOConfig(t, config.EnvProd, strings.Repeat("b", 64))
+	useSSOConfig(t, config.PlatformRemote, strings.Repeat("b", 64))
 	req := httptest.NewRequest(http.MethodGet,
 		"/api/auth/sso/callback/"+testSSOProvider+"?state="+state+"&provider="+testSSOProvider, nil)
 	req.AddCookie(cookie)
@@ -94,7 +94,7 @@ func TestSSOStore_ASecretRotatedRefusesTheSignInsStartedBefore(t *testing.T) {
 }
 
 func TestSSOStore_RefusesWithoutTheAppSecret(t *testing.T) {
-	useSSOConfig(t, config.EnvProd, "")
+	useSSOConfig(t, config.PlatformRemote, "")
 
 	_, err := gothic.Store.New(httptest.NewRequest(http.MethodGet, "/", nil), gothic.SessionName)
 	assert.ErrorIs(t, err, errSSOStoreNoSecret)
@@ -111,7 +111,7 @@ func postedCallback(state string, cookie *http.Cookie) *http.Request {
 }
 
 func TestProviderAnswerAsQuery_APostedAnswerCompletesTheSignIn(t *testing.T) {
-	useSSOConfig(t, config.EnvProd, strings.Repeat("a", 64))
+	useSSOConfig(t, config.PlatformRemote, strings.Repeat("a", 64))
 	cookie, state := beginSSO(t)
 
 	req := postedCallback(state, cookie)
@@ -124,7 +124,7 @@ func TestProviderAnswerAsQuery_APostedAnswerCompletesTheSignIn(t *testing.T) {
 }
 
 func TestProviderAnswerAsQuery_APostedAnswerWithAnotherStateIsRefused(t *testing.T) {
-	useSSOConfig(t, config.EnvProd, strings.Repeat("a", 64))
+	useSSOConfig(t, config.PlatformRemote, strings.Repeat("a", 64))
 	cookie, _ := beginSSO(t)
 
 	req := postedCallback("another-state", cookie)

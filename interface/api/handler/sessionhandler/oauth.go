@@ -185,16 +185,17 @@ const (
 )
 
 // ssoCookiePath is where the cookies of a sign-in with a provider go: its start and its callback, nowhere else.
-func ssoCookiePath() string {
-	return gofn.Must(url.JoinPath(config.Current().HTTPServer.BasePath, "auth/sso"))
+func ssoCookiePath(cfg *config.Config) string {
+	return gofn.Must(url.JoinPath(cfg.HTTPServer.BasePath, "auth/sso"))
 }
 
 // keepForSSOCallback keeps a value of the sign-in's start for the provider's callback, out of the web app's reach.
 // An empty one forgets what a sign-in given up on kept.
 func (h *Handler) keepForSSOCallback(ctx *gin.Context, name, value string) {
-	secure, sameSite := ssoCookieSecurity()
+	cfg := config.Current()
+	secure, sameSite := ssoCookieSecurity(cfg)
 	ctx.SetSameSite(sameSite)
-	ctx.SetCookie(name, value, gofn.If(value == "", -1, ssoRoundTripMaxAge), ssoCookiePath(), "", secure, true)
+	ctx.SetCookie(name, value, gofn.If(value == "", -1, ssoRoundTripMaxAge), ssoCookiePath(cfg), "", secure, true)
 }
 
 // takeFromSSOBegin is a value keepForSSOCallback kept, which it forgets: it is for this sign-in only.
@@ -203,9 +204,10 @@ func (h *Handler) takeFromSSOBegin(ctx *gin.Context, name string) string {
 	if err != nil {
 		return ""
 	}
-	secure, sameSite := ssoCookieSecurity()
+	cfg := config.Current()
+	secure, sameSite := ssoCookieSecurity(cfg)
 	ctx.SetSameSite(sameSite)
-	ctx.SetCookie(name, "", -1, ssoCookiePath(), "", secure, true)
+	ctx.SetCookie(name, "", -1, ssoCookiePath(cfg), "", secure, true)
 	return value
 }
 
